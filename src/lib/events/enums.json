@@ -140,8 +140,8 @@
                             "description": "External 7"
                         },
                         "1073741824": {
-                            "name": "external8",
-                            "description": "External 8"
+                            "name": "terminal_guidance",
+                            "description": "Terminal_guidance"   
                         }
                     }
                 },
@@ -591,6 +591,10 @@
                         "24": {
                             "name": "altitude_cruise",
                             "description": "Altitude Cruise"
+                        },
+                        "25": {
+                            "name": "terminal_guidance",
+                            "description": "Terminal Guidance"    
                         },
                         "255": {
                             "name": "unknown",

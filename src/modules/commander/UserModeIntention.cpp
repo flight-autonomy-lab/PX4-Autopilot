@@ -46,22 +46,33 @@ bool UserModeIntention::change(uint8_t user_intended_nav_state, ModeChangeSource
 {
 	_ever_had_mode_change = true;
 
+	PX4_INFO("UMI change start: requested=%u source=%d allow_fallback=%d force=%d armed=%d current_nav=%u",
+		 user_intended_nav_state, (int)source, (int)allow_fallback, (int)force,
+		 (int)isArmed(), _vehicle_status.nav_state);
+
 	if (_handler) {
 		// If a replacement mode is selected, select the internal one instead. The replacement will be selected after.
 		user_intended_nav_state = _handler->getReplacedModeIfAny(user_intended_nav_state);
+		PX4_INFO("UMI after replacement: requested=%u", user_intended_nav_state);
 	}
 
 	// Always allow mode change while disarmed
 	bool always_allow = force || !isArmed();
 	bool allow_change = true;
 
+	PX4_INFO("UMI always_allow=%d", (int)always_allow);
+
 	if (!always_allow) {
 		allow_change = _health_and_arming_checks.canRun(user_intended_nav_state);
+		PX4_INFO("UMI canRun(%u)=%d", user_intended_nav_state, (int)allow_change);
 
 		// Check fallback
 		if (!allow_change && allow_fallback) {
+			PX4_WARN("UMI primary canRun failed, checking fallback");
+
 			if (user_intended_nav_state == vehicle_status_s::NAVIGATION_STATE_POSCTL) {
 				allow_change = _health_and_arming_checks.canRun(vehicle_status_s::NAVIGATION_STATE_ALTCTL);
+				PX4_INFO("UMI fallback canRun(ALTCTL)=%d", (int)allow_change);
 				// We still use the original user intended mode. The failsafe state machine will then set the
 				// fallback and once can_run becomes true, the actual user intended mode will be selected.
 			}
@@ -69,11 +80,17 @@ bool UserModeIntention::change(uint8_t user_intended_nav_state, ModeChangeSource
 	}
 
 	// never allow to change out of termination state
+	if (_vehicle_status.nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINATION) {
+		PX4_WARN("UMI reject: currently in termination state");
+	}
+
 	allow_change &= _vehicle_status.nav_state != vehicle_status_s::NAVIGATION_STATE_TERMINATION;
 
 	if (allow_change) {
 		_had_mode_change = true;
 		_user_intented_nav_state = user_intended_nav_state;
+
+		PX4_INFO("UMI accepted: requested=%u", user_intended_nav_state);
 
 		// Special case termination state: even though this mode prevents arming,
 		// still don't switch out of it after disarm and thus store it in _nav_state_after_disarming.
@@ -81,11 +98,14 @@ bool UserModeIntention::change(uint8_t user_intended_nav_state, ModeChangeSource
 		     && !isTakeOffIntended(user_intended_nav_state))
 		    || user_intended_nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINATION) {
 			_nav_state_after_disarming = user_intended_nav_state;
+			PX4_INFO("UMI stored nav_state_after_disarming=%u", _nav_state_after_disarming);
 		}
 
 		if (_handler) {
 			_handler->onUserIntendedNavStateChange(source, user_intended_nav_state);
 		}
+	} else {
+		PX4_WARN("UMI reject final: requested=%u", user_intended_nav_state);
 	}
 
 	return allow_change;

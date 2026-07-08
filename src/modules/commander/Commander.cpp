@@ -442,6 +442,9 @@ int Commander::custom_command(int argc, char *argv[])
 				send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_SET_MODE, 1, PX4_CUSTOM_MAIN_MODE_AUTO,
 						     PX4_CUSTOM_SUB_MODE_EXTERNAL1);
 
+                        } else if (!strcmp(argv[1], "terminal")) {
+                                send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_SET_MODE, 1, PX4_CUSTOM_MAIN_MODE_TERMINAL_GUIDANCE);
+
 			} else {
 				PX4_ERR("argument %s unsupported.", argv[1]);
 			}
@@ -840,32 +843,23 @@ Commander::handle_command(const vehicle_command_s &cmd)
 			uint8_t desired_nav_state = vehicle_status_s::NAVIGATION_STATE_MAX;
 			transition_result_t main_ret = TRANSITION_NOT_CHANGED;
 
+			PX4_INFO("DO_SET_MODE start: base=%u main=%u sub=%u current_nav=%u user_intended=%u",
+				 base_mode, custom_main_mode, custom_sub_mode,
+				 _vehicle_status.nav_state, _vehicle_status.nav_state_user_intention);
+
 			if (base_mode & VEHICLE_MODE_FLAG_CUSTOM_MODE_ENABLED) {
-				/* use autopilot-specific mode */
+
 				if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_MANUAL) {
 					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_MANUAL;
 
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_ALTCTL) {
 					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_ALTCTL;
 
-				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_ALTITUDE_CRUISE) {
-					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_ALTITUDE_CRUISE;
-
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_POSCTL) {
-					switch (custom_sub_mode) {
-					default:
-					case PX4_CUSTOM_SUB_MODE_POSCTL_POSCTL:
-						desired_nav_state = vehicle_status_s::NAVIGATION_STATE_POSCTL;
-						break;
-
-					case PX4_CUSTOM_SUB_MODE_POSCTL_SLOW:
-						desired_nav_state = vehicle_status_s::NAVIGATION_STATE_POSITION_SLOW;
-						break;
-					}
+					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_POSCTL;
 
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_AUTO) {
 					if (custom_sub_mode > 0) {
-
 						switch (custom_sub_mode) {
 						case PX4_CUSTOM_SUB_MODE_AUTO_LOITER:
 							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_AUTO_LOITER;
@@ -895,15 +889,43 @@ Commander::handle_command(const vehicle_command_s &cmd)
 							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_AUTO_PRECLAND;
 							break;
 
-						case PX4_CUSTOM_SUB_MODE_EXTERNAL1...PX4_CUSTOM_SUB_MODE_EXTERNAL8:
-							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL1 + (custom_sub_mode - PX4_CUSTOM_SUB_MODE_EXTERNAL1);
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL1:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL1;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL2:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL2;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL3:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL3;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL4:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL4;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL5:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL5;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL6:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL6;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_EXTERNAL7:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL7;
+							break;
+
+						case PX4_CUSTOM_SUB_MODE_TERMINAL_GUIDANCE:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE;
 							break;
 
 						default:
 							main_ret = TRANSITION_DENIED;
-							mavlink_log_critical(&_mavlink_log_pub, "Unsupported auto mode\t");
-							events::send(events::ID("commander_unsupported_auto_mode"), events::Log::Error,
-								     "Unsupported auto mode");
+							mavlink_log_critical(&_mavlink_log_pub, "Unsupported auto sub mode\t");
+							events::send(events::ID("commander_unsupported_auto_sub_mode"), events::Log::Error,
+								     "Unsupported auto sub mode");
 							break;
 						}
 
@@ -917,11 +939,19 @@ Commander::handle_command(const vehicle_command_s &cmd)
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_STABILIZED) {
 					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_STAB;
 
+				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_ALTITUDE_CRUISE) {
+					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_ALTITUDE_CRUISE;
+
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_OFFBOARD) {
 					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_OFFBOARD;
 
+				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_TERMINAL_GUIDANCE) {
+					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE;
+					PX4_INFO("Terminal Guidance matched: desired_nav_state=%u", desired_nav_state);
+
 				} else {
 					main_ret = TRANSITION_DENIED;
+					PX4_WARN("Unsupported main mode: %u", custom_main_mode);
 					mavlink_log_critical(&_mavlink_log_pub, "Unsupported main mode\t");
 					events::send(events::ID("commander_unsupported_main_mode"), events::Log::Error,
 						     "Unsupported main mode");
@@ -945,6 +975,7 @@ Commander::handle_command(const vehicle_command_s &cmd)
 
 				} else {
 					main_ret = TRANSITION_DENIED;
+					PX4_WARN("Unsupported base mode: %u", base_mode);
 					mavlink_log_critical(&_mavlink_log_pub, "Unsupported base mode\t");
 					events::send(events::ID("commander_unsupported_base_mode"), events::Log::Error,
 						     "Unsupported base mode");
@@ -956,17 +987,26 @@ Commander::handle_command(const vehicle_command_s &cmd)
 				// Special handling for LAND mode: always allow to switch into it such that if used
 				// as emergency mode it is always available. When triggering it the user generally wants
 				// the vehicle to descend immediately, and if that means to switch to DESCEND it is fine.
-
 				const bool force = desired_nav_state == vehicle_status_s::NAVIGATION_STATE_AUTO_LAND;
+
+				PX4_INFO("Before change: desired_nav=%u armed=%u failsafe=%d preflight=%d",
+					 desired_nav_state,
+					 _vehicle_status.arming_state,
+					 (int)_failsafe.inFailsafe(),
+					 (int)_vehicle_status.pre_flight_checks_pass);
 
 				if (_user_mode_intention.change(desired_nav_state, getSourceFromCommand(cmd), false, force)) {
 					main_ret = TRANSITION_CHANGED;
+					PX4_INFO("Mode change ACCEPTED: nav=%u", desired_nav_state);
 
 				} else {
-					if (cmd.from_external && cmd.source_component == 190) { // MAV_COMP_ID_MISSIONPLANNER
-						printRejectMode(desired_nav_state);
-					}
+					PX4_WARN("Mode change REJECTED: desired_nav=%u current_nav=%u user_intended=%u preflight=%d",
+						 desired_nav_state,
+						 _vehicle_status.nav_state,
+						 _vehicle_status.nav_state_user_intention,
+						 (int)_vehicle_status.pre_flight_checks_pass);
 
+					printRejectMode(desired_nav_state);
 					main_ret = TRANSITION_DENIED;
 				}
 			}
@@ -976,22 +1016,11 @@ Commander::handle_command(const vehicle_command_s &cmd)
 
 			} else {
 				cmd_result = vehicle_command_ack_s::VEHICLE_CMD_RESULT_TEMPORARILY_REJECTED;
+				PX4_WARN("DO_SET_MODE final result: TEMPORARILY_REJECTED");
 			}
 		}
 		break;
-
-	case vehicle_command_s::VEHICLE_CMD_SET_NAV_STATE: { // Used from ROS
-			uint8_t desired_nav_state = static_cast<uint8_t>(lroundf(cmd.param1));
-
-			if (_user_mode_intention.change(desired_nav_state, getSourceFromCommand(cmd))) {
-				cmd_result = vehicle_command_ack_s::VEHICLE_CMD_RESULT_ACCEPTED;
-
-			} else {
-				cmd_result = vehicle_command_ack_s::VEHICLE_CMD_RESULT_TEMPORARILY_REJECTED;
-			}
-		}
-		break;
-
+		
 	case vehicle_command_s::VEHICLE_CMD_COMPONENT_ARM_DISARM: {
 
 			// Adhere to MAVLink specs, but base on knowledge that these fundamentally encode ints

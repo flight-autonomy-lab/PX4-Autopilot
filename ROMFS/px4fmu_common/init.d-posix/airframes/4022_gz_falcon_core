@@ -1,0 +1,11 @@
+#!/bin/sh
+#
+# @name Falcon Core
+#
+# @type Quadrotor
+# @class Copters
+#
+
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=falcon_core}
+
+. ${R}etc/init.d-posix/airframes/4001_gz_x500

@@ -115,10 +115,21 @@ void getVehicleControlMode(uint8_t nav_state, uint8_t vehicle_type,
 		vehicle_control_mode.flag_control_allocation_enabled = true;
 		break;
 
-	case vehicle_status_s::NAVIGATION_STATE_TERMINATION:
-		/* disable all controllers on termination */
-		vehicle_control_mode.flag_control_termination_enabled = true;
-		break;
+        case vehicle_status_s::NAVIGATION_STATE_TERMINATION:
+        /* disable all controllers on termination */
+                vehicle_control_mode.flag_control_termination_enabled = true;
+                break;
+
+        case vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE:
+                vehicle_control_mode.flag_control_auto_enabled = true;
+                vehicle_control_mode.flag_control_position_enabled = true;
+                vehicle_control_mode.flag_control_velocity_enabled = true;
+                vehicle_control_mode.flag_control_altitude_enabled = true;
+                vehicle_control_mode.flag_control_climb_rate_enabled = true;
+                vehicle_control_mode.flag_control_attitude_enabled = true;
+                vehicle_control_mode.flag_control_rates_enabled = true;
+                vehicle_control_mode.flag_control_allocation_enabled = true;
+                break;
 
 	case vehicle_status_s::NAVIGATION_STATE_OFFBOARD:
 		vehicle_control_mode.flag_control_offboard_enabled = true;

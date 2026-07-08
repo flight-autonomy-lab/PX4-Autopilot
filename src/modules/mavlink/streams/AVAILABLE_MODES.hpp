@@ -1,20 +1,20 @@
 /****************************************************************************
  *
- *   Copyright (c) 2022 PX4 Development Team. All rights reserved.
+ * Copyright (c) 2022 PX4 Development Team. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
  * are met:
  *
  * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
+ * notice, this list of conditions and the following disclaimer.
  * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
+ * notice, this list of conditions and the following disclaimer in
+ * the documentation and/or other materials provided with the
+ * distribution.
  * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
+ * used to endorse or promote products derived from this software
+ * without specific prior written permission.
  *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
  * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
@@ -63,7 +63,7 @@ private:
 	static constexpr uint32_t MAX_DELAY_US = 2500000 / vehicle_status_s::NAVIGATION_STATE_MAX;
 	/* Only delay if the transmit of one mode takes at least 1ms, this avoids a lot of fast delay calls */
 	static constexpr uint32_t MIN_DELAY_THRESHOLD = 1000;
-	static constexpr int MAX_NUM_EXTERNAL_MODES = vehicle_status_s::NAVIGATION_STATE_EXTERNAL8 -
+	static constexpr int MAX_NUM_EXTERNAL_MODES = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE -
 			vehicle_status_s::NAVIGATION_STATE_EXTERNAL1 + 1;
 
 	explicit MavlinkStreamAvailableModes(Mavlink *mavlink) : MavlinkStream(mavlink) {}
@@ -93,19 +93,38 @@ private:
 		mavlink_available_modes_t available_modes{};
 		available_modes.mode_index = mode_index;
 		available_modes.number_modes = total_num_modes;
+
 		px4_custom_mode custom_mode{get_px4_custom_mode(nav_state)};
 		available_modes.custom_mode = custom_mode.data;
+
 		const bool cannot_be_selected = (vehicle_status.can_set_nav_states_mask & (1u << nav_state)) == 0;
 
-		// Set the mode name if not a standard mode
-		available_modes.standard_mode = (uint8_t)mode_util::getStandardModeFromNavState(nav_state, vehicle_status.vehicle_type,
-						vehicle_status.is_vtol);
+		// 기본 standard mode 설정
+		available_modes.standard_mode = (uint8_t)mode_util::getStandardModeFromNavState(
+			nav_state, vehicle_status.vehicle_type, vehicle_status.is_vtol);
 
+		// 기본 advanced 처리
 		if (mode_util::isAdvanced(nav_state)) {
 			available_modes.properties |= MAV_MODE_PROPERTY_ADVANCED;
 		}
 
-		if (available_modes.standard_mode == MAV_STANDARD_MODE_NON_STANDARD) {
+		// --------------------------------------------------
+		// Terminal Guidance는 QGC에서 확실히 보이도록 강제 처리
+		// --------------------------------------------------
+		if (nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+			available_modes.standard_mode = MAV_STANDARD_MODE_NON_STANDARD;
+
+			memset(available_modes.mode_name, 0, sizeof(available_modes.mode_name));
+			strncpy(available_modes.mode_name, "Terminal Guidance", sizeof(available_modes.mode_name) - 1);
+			available_modes.mode_name[sizeof(available_modes.mode_name) - 1] = '\0';
+
+			// 숨김/선택불가 관련 속성 제거
+			available_modes.properties &= ~MAV_MODE_PROPERTY_ADVANCED;
+			available_modes.properties &= ~MAV_MODE_PROPERTY_NOT_USER_SELECTABLE;
+		}
+
+		// Terminal Guidance가 아닌 non-standard 모드 처리
+		else if (available_modes.standard_mode == MAV_STANDARD_MODE_NON_STANDARD) {
 			static_assert(sizeof(available_modes.mode_name) >= sizeof(ExternalModeName::name), "mode name too short");
 
 			// Is it an external mode?
@@ -113,11 +132,13 @@ private:
 
 			if (nav_state >= vehicle_status_s::NAVIGATION_STATE_EXTERNAL1 && external_mode_index < MAX_NUM_EXTERNAL_MODES) {
 				if (cannot_be_selected) {
-					// If not selectable, it's not registered
-					strcpy(available_modes.mode_name, "(Mode not available)");
+					strncpy(available_modes.mode_name, "(Mode not available)", sizeof(available_modes.mode_name) - 1);
+					available_modes.mode_name[sizeof(available_modes.mode_name) - 1] = '\0';
 
 				} else if (_external_mode_names) {
-					strncpy(available_modes.mode_name, _external_mode_names[external_mode_index].name, sizeof(available_modes.mode_name));
+					strncpy(available_modes.mode_name,
+						_external_mode_names[external_mode_index].name,
+						sizeof(available_modes.mode_name) - 1);
 					available_modes.mode_name[sizeof(available_modes.mode_name) - 1] = '\0';
 
 					if ((_not_user_selectable_mask & (1 << external_mode_index)) > 0) {
@@ -125,16 +146,30 @@ private:
 					}
 				}
 
-			} else { // Internal
+			} else { // Internal non-standard mode
 				if (nav_state < sizeof(mode_util::nav_state_names) / sizeof(mode_util::nav_state_names[0])) {
-					strncpy(available_modes.mode_name, mode_util::nav_state_names[nav_state], sizeof(available_modes.mode_name));
+					strncpy(available_modes.mode_name,
+						mode_util::nav_state_names[nav_state],
+						sizeof(available_modes.mode_name) - 1);
 					available_modes.mode_name[sizeof(available_modes.mode_name) - 1] = '\0';
 				}
 			}
 		}
 
-		if (cannot_be_selected) {
+		// 일반 모드만 선택불가 속성 반영
+		if (cannot_be_selected && nav_state != vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
 			available_modes.properties |= MAV_MODE_PROPERTY_NOT_USER_SELECTABLE;
+		}
+
+		// 디버그 로그
+		if (nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+			PX4_INFO("AVAILABLE_MODES: nav_state=%u standard=%u properties=0x%02x name=%s custom=0x%08x selectable=%d",
+				 nav_state,
+				 available_modes.standard_mode,
+				 available_modes.properties,
+				 available_modes.mode_name,
+				 available_modes.custom_mode,
+				 !cannot_be_selected);
 		}
 
 		mavlink_msg_available_modes_send_struct(_mavlink->get_channel(), &available_modes);

@@ -647,25 +647,32 @@ void ModeManagement::checkConfigOverrides()
 
 void ModeManagement::getModeStatus(uint32_t &valid_nav_state_mask, uint32_t &can_set_nav_state_mask) const
 {
+	// 1. 기존 시스템 기본 모드들을 마스크에 가져옵니다.
 	valid_nav_state_mask = mode_util::getValidNavStates();
+
+	// 2. 30번 모드를 '유효한 모드' 비트에 추가합니다.
+	valid_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE);
+
+	// 3. 사용자가 전환 가능한 모드 마스크를 설정합니다. (Termination 모드 제외)
 	can_set_nav_state_mask = valid_nav_state_mask & ~(1u << vehicle_status_s::NAVIGATION_STATE_TERMINATION);
 
-	// Add external modes
-	for (int i = Modes::FIRST_EXTERNAL_NAV_STATE; i <= Modes::LAST_EXTERNAL_NAV_STATE; ++i) {
+	// 4. 30번 모드를 '사용자 선택 가능' 비트에도 추가합니다.
+	can_set_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE);
+
+	// 5. 외부 등록 모드 처리 루프 (30번은 루프 범위에서 제외하여 보호)
+	for (int i = Modes::FIRST_EXTERNAL_NAV_STATE; i < Modes::LAST_EXTERNAL_NAV_STATE; ++i) {
 		if (_modes.valid(i)) {
 			valid_nav_state_mask |= 1u << i;
 			can_set_nav_state_mask |= 1u << i;
 			const Modes::Mode &cur_mode = _modes.mode(i);
 
+			// 특정 모드를 대체하는 설정이 있다면 마스크에서 제거
 			if (cur_mode.replaces_nav_state != Modes::Mode::REPLACES_NAV_STATE_NONE) {
-				// Hide the internal mode if it's replaced
 				can_set_nav_state_mask &= ~(1u << cur_mode.replaces_nav_state);
 			}
 
 		} else {
-			// Still set the mode as valid but not as selectable. This is because an external mode could still
-			// be selected via RC when not yet running, so we make sure to display some mode label indicating it's not
-			// available.
+			// 등록되지 않은 모드는 유효 마스크에만 포함하여 시스템 인식을 유지
 			valid_nav_state_mask |= 1u << i;
 		}
 	}

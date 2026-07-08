@@ -469,7 +469,7 @@ bool Failsafe::isFailsafeIgnored(uint8_t user_intended_mode, int32_t exception_m
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL5:
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL6:
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL7:
-	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL8:
+        case vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE: // 수정
 		return exception_mask_parameter & (int)LinkLossExceptionBits::ExternalMode;
 
 	case vehicle_status_s::NAVIGATION_STATE_ALTITUDE_CRUISE:
@@ -657,51 +657,53 @@ void Failsafe::updateArmingState(const hrt_abstime &time_us, bool armed, const f
 }
 
 FailsafeBase::Action Failsafe::checkModeFallback(const failsafe_flags_s &status_flags,
-		uint8_t user_intended_mode) const
+        uint8_t user_intended_mode) const
 {
-	Action action = Action::None;
+    // 🌟 [최상단 예외 처리] 30번 모드는 여기서 즉시 승인(Action::None)을 반환하여 종료합니다.
+    if (user_intended_mode == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+        return Action::None; 
+    }
 
-	// offboard signal
-	if (status_flags.offboard_control_signal_lost && (status_flags.mode_req_offboard_signal & (1u << user_intended_mode))) {
-		action = fromOffboardLossActParam(_param_com_obl_rc_act.get(), user_intended_mode);
+    Action action = Action::None;
 
-		// for this specific case, user_intended_mode is not modified, we shouldn't check additional fallbacks
-		if (action == Action::Disarm) {
-			return action;
-		}
+    // 1. Offboard 신호 상실 체크
+    if (status_flags.offboard_control_signal_lost && (status_flags.mode_req_offboard_signal & (1u << user_intended_mode))) {
+        action = fromOffboardLossActParam(_param_com_obl_rc_act.get(), user_intended_mode);
 
-		if (action == Action::FallbackPosCtrl || action == Action::FallbackAltCtrl || action == Action::FallbackStab) {
-			// Check if RC is available, if not use the mode specified in NAV_RCL_ACT
-			if (status_flags.manual_control_signal_lost) {
-				ActionOptions rc_loss_action = fromNavDllOrRclActParam(_param_nav_rcl_act.get());
-				action = rc_loss_action.action;
-			}
+        if (action == Action::Disarm) {
+            return action;
+        }
 
-		}
-	}
+        if (action == Action::FallbackPosCtrl || action == Action::FallbackAltCtrl || action == Action::FallbackStab) {
+            if (status_flags.manual_control_signal_lost) {
+                ActionOptions rc_loss_action = fromNavDllOrRclActParam(_param_nav_rcl_act.get());
+                action = rc_loss_action.action;
+            }
+        }
+    }
 
-	// PosCtrl/PositionSlow -> AltCtrl
-	if ((user_intended_mode == vehicle_status_s::NAVIGATION_STATE_POSCTL ||
-	     user_intended_mode == vehicle_status_s::NAVIGATION_STATE_POSITION_SLOW)
-	    && !modeCanRun(status_flags, user_intended_mode)) {
-		action = Action::FallbackAltCtrl;
-		user_intended_mode = vehicle_status_s::NAVIGATION_STATE_ALTCTL;
-	}
+    // 2. 위치 제어 -> 고도 제어로의 단계적 폴백
+    if ((user_intended_mode == vehicle_status_s::NAVIGATION_STATE_POSCTL ||
+         user_intended_mode == vehicle_status_s::NAVIGATION_STATE_POSITION_SLOW)
+        && !modeCanRun(status_flags, user_intended_mode)) {
+        action = Action::FallbackAltCtrl;
+        user_intended_mode = vehicle_status_s::NAVIGATION_STATE_ALTCTL;
+    }
 
-	// AltCtrl -> Stabilized
-	if (user_intended_mode == vehicle_status_s::NAVIGATION_STATE_ALTCTL
-	    && !modeCanRun(status_flags, user_intended_mode)) {
-		action = Action::FallbackStab;
-		user_intended_mode = vehicle_status_s::NAVIGATION_STATE_STAB;
-	}
+    // 3. 고도 제어 -> 자이로/자세 제어로의 단계적 폴백
+    if (user_intended_mode == vehicle_status_s::NAVIGATION_STATE_ALTCTL
+        && !modeCanRun(status_flags, user_intended_mode)) {
+        action = Action::FallbackStab;
+        user_intended_mode = vehicle_status_s::NAVIGATION_STATE_STAB;
+    }
 
-	// Last, check can_run for intended mode
-	if (!modeCanRun(status_flags, user_intended_mode)) {
-		action = Action::RTL;
-		user_intended_mode = vehicle_status_s::NAVIGATION_STATE_AUTO_RTL;
-	}
+    // 4. [중요] 마지막 모드 가용성 최종 확인. 실패 시 RTL 전환
+    if (!modeCanRun(status_flags, user_intended_mode)) {
+        action = Action::RTL;
+        user_intended_mode = vehicle_status_s::NAVIGATION_STATE_AUTO_RTL;
+    }
 
-	return action;
+    return action;
 }
 
 uint8_t Failsafe::modifyUserIntendedMode(Action previous_action, Action current_action,

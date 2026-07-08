@@ -24,6 +24,9 @@ uint8 ARM_DISARM_REASON_KILL_SWITCH = 8
 uint8 ARM_DISARM_REASON_RC_BUTTON = 13
 uint8 ARM_DISARM_REASON_FAILSAFE = 14
 
+# Main States (Commander 내부 상태 머신용)
+uint8 MAIN_STATE_TERMINAL_GUIDANCE = 15 #Terminal Guidance
+
 uint64 nav_state_timestamp # time when current nav_state activated
 
 uint8 nav_state_user_intention                  # Mode that the user selected (might be different from nav_state in a failsafe situation)
@@ -59,7 +62,7 @@ uint8 NAVIGATION_STATE_EXTERNAL4 = 26
 uint8 NAVIGATION_STATE_EXTERNAL5 = 27
 uint8 NAVIGATION_STATE_EXTERNAL6 = 28
 uint8 NAVIGATION_STATE_EXTERNAL7 = 29
-uint8 NAVIGATION_STATE_EXTERNAL8 = 30
+uint8 NAVIGATION_STATE_TERMINAL_GUIDANCE = 30   # Terminal Guidance: 종말유도 법칙 활성화 상태
 uint8 NAVIGATION_STATE_MAX = 31
 
 uint8 executor_in_charge                        # Current mode executor in charge (0=Autopilot)

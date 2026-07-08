@@ -137,14 +137,13 @@ void FlightModeManager::updateParams()
 }
 
 void FlightModeManager::start_flight_task()
-{
-	// Do not run any flight task for VTOLs in fixed-wing mode
-	if ((_vehicle_status_sub.get().vehicle_type == vehicle_status_s::VEHICLE_TYPE_FIXED_WING)
+{	
+        if ((_vehicle_status_sub.get().vehicle_type == vehicle_status_s::VEHICLE_TYPE_FIXED_WING) // ← 이 줄이 꼭 있어야 합니다.
 	    || ((_vehicle_status_sub.get().nav_state >= vehicle_status_s::NAVIGATION_STATE_EXTERNAL1)
-		&& (_vehicle_status_sub.get().nav_state <= vehicle_status_s::NAVIGATION_STATE_EXTERNAL8))) {
-		switchTask(FlightTaskIndex::None);
-		return;
-	}
+                && (_vehicle_status_sub.get().nav_state < vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE))) { 
+                switchTask(FlightTaskIndex::None);
+                return;
+        }
 
 	// Only run transition flight task if altitude control is enabled (e.g. in Altitdue, Position, Auto flight mode)
 	if (_vehicle_status_sub.get().in_transition_mode && _vehicle_control_mode_sub.get().flag_control_altitude_enabled) {
@@ -187,6 +186,17 @@ void FlightModeManager::start_flight_task()
 			task_failure = true;
 		}
 	}
+
+        // Terminal Guidance (종말 유도) 모드 추가
+        if (_vehicle_status_sub.get().nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+             found_some_task = true;
+             FlightTaskError error = switchTask(FlightTaskIndex::TerminalGuidance); 
+
+        if (error != FlightTaskError::NoError) {
+             matching_task_running = false;
+             task_failure = true;
+                 }
+        }
 
 	// Navigator interface for autonomous modes
 	if (_vehicle_control_mode_sub.get().flag_control_auto_enabled
@@ -381,39 +391,54 @@ void FlightModeManager::generateTrajectorySetpoint(const float dt,
 
 FlightTaskError FlightModeManager::switchTask(FlightTaskIndex new_task_index)
 {
-	// switch to the running task, nothing to do
-	if (new_task_index == _current_task.index) {
-		return FlightTaskError::NoError;
-	}
+    // 1. 이미 실행 중인 태스크라면 아무것도 하지 않음
+    if (new_task_index == _current_task.index) {
+        return FlightTaskError::NoError;
+    }
 
-	// Save current setpoints for the next FlightTask
-	trajectory_setpoint_s last_setpoint = FlightTask::empty_trajectory_setpoint;
+    // 2. 이전 태스크의 마지막 세트포인트 저장
+    trajectory_setpoint_s last_setpoint = FlightTask::empty_trajectory_setpoint;
 
-	if (isAnyTaskActive()) {
-		last_setpoint = _current_task.task->getTrajectorySetpoint();
-	}
+    if (isAnyTaskActive()) {
+        last_setpoint = _current_task.task->getTrajectorySetpoint();
+    }
 
-	if (_initTask(new_task_index)) {
-		// invalid task
-		return FlightTaskError::InvalidTask;
-	}
+    // 3. 새 태스크 객체 생성 (동적 할당)
+    if (_initTask(new_task_index)) {
+        PX4_ERR("Terminal: _initTask(%d) FAILED!", static_cast<int>(new_task_index));
+        return FlightTaskError::InvalidTask;
+    }
 
-	if (!isAnyTaskActive()) {
-		// no task running
-		return FlightTaskError::NoError;
-	}
+    if (!isAnyTaskActive()) {
+        return FlightTaskError::NoError;
+    }
 
-	// activation failed
-	if (!_current_task.task->updateInitialize() || !_current_task.task->activate(last_setpoint)) {
-		_current_task.task->~FlightTask();
-		_current_task.task = nullptr;
-		_current_task.index = FlightTaskIndex::None;
-		return FlightTaskError::ActivationFailed;
-	}
+    // 4. 🌟 핵심: 초기화 및 활성화 검증과 로그 출력
+    const bool init_success = _current_task.task->updateInitialize();
+    const bool activation_success = _current_task.task->activate(last_setpoint);
 
-	_command_failed = false;
+    if (!init_success || !activation_success) {
+        
+        if (!init_success) {
+            PX4_ERR("Terminal: updateInitialize() FAILED! (Check GPS/Reference)"); // GPS 기준점 문제 가능성
+        }
+        
+        if (!activation_success) {
+            PX4_ERR("Terminal: activate() FAILED! (Check Task Internal Logic)"); // 로직 에러 가능성
+        }
 
-	return FlightTaskError::NoError;
+        // 실패 시 정리
+        _current_task.task->~FlightTask();
+        _current_task.task = nullptr;
+        _current_task.index = FlightTaskIndex::None;
+        return FlightTaskError::ActivationFailed;
+    }
+
+    // 5. 성공 시 로그
+    PX4_INFO("Terminal: switchTask to Index %d SUCCESS!", static_cast<int>(new_task_index));
+    _command_failed = false;
+
+    return FlightTaskError::NoError;
 }
 
 FlightTaskError FlightModeManager::switchTask(int new_task_index)
