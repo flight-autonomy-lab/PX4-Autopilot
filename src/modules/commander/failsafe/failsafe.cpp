@@ -469,7 +469,7 @@ bool Failsafe::isFailsafeIgnored(uint8_t user_intended_mode, int32_t exception_m
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL5:
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL6:
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL7:
-        case vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE: // 수정
+        case vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND: // 수정
 		return exception_mask_parameter & (int)LinkLossExceptionBits::ExternalMode;
 
 	case vehicle_status_s::NAVIGATION_STATE_ALTITUDE_CRUISE:
@@ -660,7 +660,7 @@ FailsafeBase::Action Failsafe::checkModeFallback(const failsafe_flags_s &status_
         uint8_t user_intended_mode) const
 {
     // 🌟 [최상단 예외 처리] 30번 모드는 여기서 즉시 승인(Action::None)을 반환하여 종료합니다.
-    if (user_intended_mode == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+    if (user_intended_mode == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
         return Action::None; 
     }
 

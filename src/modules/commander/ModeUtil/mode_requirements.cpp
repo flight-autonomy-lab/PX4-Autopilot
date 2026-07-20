@@ -180,10 +180,10 @@ void getModeRequirements(uint8_t vehicle_type, failsafe_flags_s &flags)
 		setRequirement(vehicle_status_s::NAVIGATION_STATE_AUTO_VTOL_TAKEOFF, flags.mode_req_local_position);
 	}
 
-	setRequirement(vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE, flags.mode_req_angular_velocity);
-	setRequirement(vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE, flags.mode_req_attitude);
-	setRequirement(vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE, flags.mode_req_local_position);
-	setRequirement(vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE, flags.mode_req_local_alt);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND, flags.mode_req_angular_velocity);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND, flags.mode_req_attitude);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND, flags.mode_req_local_position);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND, flags.mode_req_local_alt);
 
 	static_assert(vehicle_status_s::NAVIGATION_STATE_MAX == 31, "update mode requirements");
 }

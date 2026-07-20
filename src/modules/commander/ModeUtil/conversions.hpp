@@ -94,7 +94,7 @@ static inline navigation_mode_t navigation_mode(uint8_t nav_state)
 
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL7: return navigation_mode_t::external7;
 	
-	case vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE: return navigation_mode_t::terminal_guidance;
+	case vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND: return navigation_mode_t::vision_based_land;
 	}
 
 	static_assert(vehicle_status_s::NAVIGATION_STATE_MAX == 31, "update navigation mode map");

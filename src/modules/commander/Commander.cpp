@@ -442,8 +442,9 @@ int Commander::custom_command(int argc, char *argv[])
 				send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_SET_MODE, 1, PX4_CUSTOM_MAIN_MODE_AUTO,
 						     PX4_CUSTOM_SUB_MODE_EXTERNAL1);
 
-                        } else if (!strcmp(argv[1], "terminal")) {
-                                send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_SET_MODE, 1, PX4_CUSTOM_MAIN_MODE_TERMINAL_GUIDANCE);
+			} else if (!strcmp(argv[1], "vision_based_land")) {
+				send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_SET_MODE, 1, PX4_CUSTOM_MAIN_MODE_AUTO,
+						     PX4_CUSTOM_SUB_MODE_VISION_BASED_LAND);
 
 			} else {
 				PX4_ERR("argument %s unsupported.", argv[1]);
@@ -917,8 +918,8 @@ Commander::handle_command(const vehicle_command_s &cmd)
 							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_EXTERNAL7;
 							break;
 
-						case PX4_CUSTOM_SUB_MODE_TERMINAL_GUIDANCE:
-							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE;
+						case PX4_CUSTOM_SUB_MODE_VISION_BASED_LAND:
+							desired_nav_state = vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND;
 							break;
 
 						default:
@@ -944,10 +945,6 @@ Commander::handle_command(const vehicle_command_s &cmd)
 
 				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_OFFBOARD) {
 					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_OFFBOARD;
-
-				} else if (custom_main_mode == PX4_CUSTOM_MAIN_MODE_TERMINAL_GUIDANCE) {
-					desired_nav_state = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE;
-					PX4_INFO("Terminal Guidance matched: desired_nav_state=%u", desired_nav_state);
 
 				} else {
 					main_ret = TRANSITION_DENIED;

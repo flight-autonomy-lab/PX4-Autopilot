@@ -49,7 +49,7 @@ list(APPEND flight_tasks_all
 	ManualPosition
 	Transition
 	AltitudeCruise
-	TerminalGuidance
+	VisionBasedLand
 )
 
 if(NOT px4_constrained_flash_build)
@@ -104,7 +104,7 @@ px4_add_module(
 	INCLUDES
 		${CMAKE_CURRENT_SOURCE_DIR}
 		${CMAKE_CURRENT_BINARY_DIR}
-		${CMAKE_CURRENT_SOURCE_DIR}/tasks/TerminalGuidance
+		${CMAKE_CURRENT_SOURCE_DIR}/tasks/VisionBasedLand
 	SRCS
 		FlightModeManager.cpp
 		FlightModeManager.hpp

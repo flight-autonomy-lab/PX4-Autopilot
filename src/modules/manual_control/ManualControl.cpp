@@ -622,7 +622,7 @@ int8_t ManualControl::navStateFromParam(int32_t param_value)
 		case 104: return vehicle_status_s::NAVIGATION_STATE_EXTERNAL5;
 		case 105: return vehicle_status_s::NAVIGATION_STATE_EXTERNAL6;
 		case 106: return vehicle_status_s::NAVIGATION_STATE_EXTERNAL7;
-		case 107: return vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE;
+		case 107: return vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND;
 	}
 	return -1;
 }

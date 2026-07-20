@@ -140,8 +140,8 @@
                             "description": "External 7"
                         },
                         "1073741824": {
-                            "name": "terminal_guidance",
-                            "description": "Terminal_guidance"   
+                            "name": "vision_based_land",
+                            "description": "Vision Based Land"
                         }
                     }
                 },
@@ -593,8 +593,8 @@
                             "description": "Altitude Cruise"
                         },
                         "25": {
-                            "name": "terminal_guidance",
-                            "description": "Terminal Guidance"    
+                            "name": "vision_based_land",
+                            "description": "Vision Based Land"
                         },
                         "255": {
                             "name": "unknown",

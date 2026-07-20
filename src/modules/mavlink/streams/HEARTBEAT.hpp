@@ -38,6 +38,8 @@
 #include <uORB/topics/vehicle_control_mode.h>
 #include <uORB/topics/vehicle_status.h>
 
+#include <drivers/drv_hrt.h>
+
 class MavlinkStreamHeartbeat : public MavlinkStream
 {
 public:
@@ -102,6 +104,22 @@ private:
 
 			// uint32_t custom_mode - Bitfield for autopilot-specific flags
 			union px4_custom_mode custom_mode = get_px4_custom_mode(vehicle_status.nav_state_display);
+
+			if (vehicle_status.nav_state_display == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
+				static hrt_abstime last_vbl_hb_debug_us{0};
+				const hrt_abstime now = hrt_absolute_time();
+
+				if (now - last_vbl_hb_debug_us > 1000000) {
+					PX4_INFO("VBL mode hb debug: nav_state=%u nav_display=%u base_mode=%u main_mode=%u sub_mode=%u custom_mode=%lu",
+						 vehicle_status.nav_state,
+						 vehicle_status.nav_state_display,
+						 base_mode,
+						 custom_mode.main_mode,
+						 custom_mode.sub_mode,
+						 (unsigned long)custom_mode.data);
+					last_vbl_hb_debug_us = now;
+				}
+			}
 
 
 			// uint8_t system_status (MAV_STATE) - System status flag.

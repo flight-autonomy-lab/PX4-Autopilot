@@ -120,7 +120,7 @@ void getVehicleControlMode(uint8_t nav_state, uint8_t vehicle_type,
                 vehicle_control_mode.flag_control_termination_enabled = true;
                 break;
 
-        case vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE:
+        case vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND:
                 vehicle_control_mode.flag_control_auto_enabled = true;
                 vehicle_control_mode.flag_control_position_enabled = true;
                 vehicle_control_mode.flag_control_velocity_enabled = true;

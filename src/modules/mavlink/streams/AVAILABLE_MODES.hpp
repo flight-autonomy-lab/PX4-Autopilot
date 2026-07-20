@@ -63,7 +63,7 @@ private:
 	static constexpr uint32_t MAX_DELAY_US = 2500000 / vehicle_status_s::NAVIGATION_STATE_MAX;
 	/* Only delay if the transmit of one mode takes at least 1ms, this avoids a lot of fast delay calls */
 	static constexpr uint32_t MIN_DELAY_THRESHOLD = 1000;
-	static constexpr int MAX_NUM_EXTERNAL_MODES = vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE -
+	static constexpr int MAX_NUM_EXTERNAL_MODES = vehicle_status_s::NAVIGATION_STATE_EXTERNAL7 -
 			vehicle_status_s::NAVIGATION_STATE_EXTERNAL1 + 1;
 
 	explicit MavlinkStreamAvailableModes(Mavlink *mavlink) : MavlinkStream(mavlink) {}
@@ -109,13 +109,13 @@ private:
 		}
 
 		// --------------------------------------------------
-		// Terminal Guidance는 QGC에서 확실히 보이도록 강제 처리
+		// Vision Based Land는 QGC에서 확실히 보이도록 강제 처리
 		// --------------------------------------------------
-		if (nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+		if (nav_state == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
 			available_modes.standard_mode = MAV_STANDARD_MODE_NON_STANDARD;
 
 			memset(available_modes.mode_name, 0, sizeof(available_modes.mode_name));
-			strncpy(available_modes.mode_name, "Terminal Guidance", sizeof(available_modes.mode_name) - 1);
+			strncpy(available_modes.mode_name, "Vision Based Land", sizeof(available_modes.mode_name) - 1);
 			available_modes.mode_name[sizeof(available_modes.mode_name) - 1] = '\0';
 
 			// 숨김/선택불가 관련 속성 제거
@@ -123,7 +123,7 @@ private:
 			available_modes.properties &= ~MAV_MODE_PROPERTY_NOT_USER_SELECTABLE;
 		}
 
-		// Terminal Guidance가 아닌 non-standard 모드 처리
+		// Vision Based Land가 아닌 non-standard 모드 처리
 		else if (available_modes.standard_mode == MAV_STANDARD_MODE_NON_STANDARD) {
 			static_assert(sizeof(available_modes.mode_name) >= sizeof(ExternalModeName::name), "mode name too short");
 
@@ -157,12 +157,12 @@ private:
 		}
 
 		// 일반 모드만 선택불가 속성 반영
-		if (cannot_be_selected && nav_state != vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+		if (cannot_be_selected && nav_state != vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
 			available_modes.properties |= MAV_MODE_PROPERTY_NOT_USER_SELECTABLE;
 		}
 
 		// 디버그 로그
-		if (nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+		if (nav_state == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
 			PX4_INFO("AVAILABLE_MODES: nav_state=%u standard=%u properties=0x%02x name=%s custom=0x%08x selectable=%d",
 				 nav_state,
 				 available_modes.standard_mode,

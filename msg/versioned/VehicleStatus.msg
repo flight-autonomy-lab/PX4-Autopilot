@@ -25,7 +25,7 @@ uint8 ARM_DISARM_REASON_RC_BUTTON = 13
 uint8 ARM_DISARM_REASON_FAILSAFE = 14
 
 # Main States (Commander 내부 상태 머신용)
-uint8 MAIN_STATE_TERMINAL_GUIDANCE = 15 #Terminal Guidance
+uint8 MAIN_STATE_VISION_BASED_LAND = 15 #Vision Based Land
 
 uint64 nav_state_timestamp # time when current nav_state activated
 
@@ -62,7 +62,7 @@ uint8 NAVIGATION_STATE_EXTERNAL4 = 26
 uint8 NAVIGATION_STATE_EXTERNAL5 = 27
 uint8 NAVIGATION_STATE_EXTERNAL6 = 28
 uint8 NAVIGATION_STATE_EXTERNAL7 = 29
-uint8 NAVIGATION_STATE_TERMINAL_GUIDANCE = 30   # Terminal Guidance: 종말유도 법칙 활성화 상태
+uint8 NAVIGATION_STATE_VISION_BASED_LAND = 30   # Vision Based Land: 종말유도 법칙 활성화 상태
 uint8 NAVIGATION_STATE_MAX = 31
 
 uint8 executor_in_charge                        # Current mode executor in charge (0=Autopilot)

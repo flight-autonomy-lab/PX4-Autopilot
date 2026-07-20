@@ -45,6 +45,8 @@
 #include <lib/systemlib/px4_macros.h>
 
 #include <math.h>
+#include <mathlib/mathlib.h>
+#include <matrix/matrix/math.hpp>
 #include <poll.h>
 
 #ifdef CONFIG_NET
@@ -63,6 +65,51 @@
 
 #include <lib/drivers/device/Device.hpp> // For DeviceId union
 #include <containers/LockGuard.hpp>
+
+namespace
+{
+float fold_axis_heading_error(float heading_error)
+{
+	heading_error = matrix::wrap_pi(heading_error);
+
+	if (heading_error > M_PI_2_F) {
+		heading_error -= M_PI_F;
+
+	} else if (heading_error < -M_PI_2_F) {
+		heading_error += M_PI_F;
+	}
+
+	return heading_error;
+}
+
+bool extract_landing_target_yaw(const float q_in[4], float &heading_error)
+{
+	if (!PX4_ISFINITE(q_in[0]) || !PX4_ISFINITE(q_in[1]) || !PX4_ISFINITE(q_in[2]) || !PX4_ISFINITE(q_in[3])) {
+		return false;
+	}
+
+	const float norm_sq = q_in[0] * q_in[0] + q_in[1] * q_in[1] + q_in[2] * q_in[2] + q_in[3] * q_in[3];
+
+	if (!PX4_ISFINITE(norm_sq) || norm_sq <= 1e-6f) {
+		return false;
+	}
+
+	const float inv_norm = 1.0f / sqrtf(norm_sq);
+	const float w = q_in[0] * inv_norm;
+	const float x = q_in[1] * inv_norm;
+	const float y = q_in[2] * inv_norm;
+	const float z = q_in[3] * inv_norm;
+
+	const float yaw = atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
+
+	if (!PX4_ISFINITE(yaw)) {
+		return false;
+	}
+
+	heading_error = fold_axis_heading_error(yaw);
+	return PX4_ISFINITE(heading_error);
+}
+}
 
 #ifdef CONFIG_NET
 #define MAVLINK_RECEIVER_NET_ADDED_STACK 1360
@@ -2530,6 +2577,7 @@ MavlinkReceiver::handle_message_landing_target(mavlink_message_t *msg)
 
 	} else {
 		irlock_report_s irlock_report{};
+		landing_target_heading_s landing_target_heading{};
 
 		irlock_report.timestamp = hrt_absolute_time();
 		irlock_report.signature = landing_target.target_num;
@@ -2539,6 +2587,17 @@ MavlinkReceiver::handle_message_landing_target(mavlink_message_t *msg)
 		irlock_report.size_y = landing_target.size_y;
 
 		_irlock_report_pub.publish(irlock_report);
+
+		landing_target_heading.timestamp = irlock_report.timestamp;
+		landing_target_heading.timestamp_sample = _mavlink_timesync.sync_stamp(landing_target.time_usec);
+		landing_target_heading.heading_valid = extract_landing_target_yaw(landing_target.q,
+				landing_target_heading.heading_error);
+
+		if (!landing_target_heading.heading_valid) {
+			landing_target_heading.heading_error = NAN;
+		}
+
+		_landing_target_heading_pub.publish(landing_target_heading);
 	}
 }
 

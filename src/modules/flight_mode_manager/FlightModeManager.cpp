@@ -137,10 +137,10 @@ void FlightModeManager::updateParams()
 }
 
 void FlightModeManager::start_flight_task()
-{	
+{
         if ((_vehicle_status_sub.get().vehicle_type == vehicle_status_s::VEHICLE_TYPE_FIXED_WING) // ← 이 줄이 꼭 있어야 합니다.
 	    || ((_vehicle_status_sub.get().nav_state >= vehicle_status_s::NAVIGATION_STATE_EXTERNAL1)
-                && (_vehicle_status_sub.get().nav_state < vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE))) { 
+                && (_vehicle_status_sub.get().nav_state < vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND))) {
                 switchTask(FlightTaskIndex::None);
                 return;
         }
@@ -187,10 +187,10 @@ void FlightModeManager::start_flight_task()
 		}
 	}
 
-        // Terminal Guidance (종말 유도) 모드 추가
-        if (_vehicle_status_sub.get().nav_state == vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE) {
+        // Vision Based Land (종말 유도) 모드 추가
+        if (_vehicle_status_sub.get().nav_state == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
              found_some_task = true;
-             FlightTaskError error = switchTask(FlightTaskIndex::TerminalGuidance); 
+             FlightTaskError error = switchTask(FlightTaskIndex::VisionBasedLand);
 
         if (error != FlightTaskError::NoError) {
              matching_task_running = false;
@@ -200,6 +200,7 @@ void FlightModeManager::start_flight_task()
 
 	// Navigator interface for autonomous modes
 	if (_vehicle_control_mode_sub.get().flag_control_auto_enabled
+	    && _vehicle_status_sub.get().nav_state != vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND
 	    && !nav_state_descend) {
 		found_some_task = true;
 
@@ -405,7 +406,7 @@ FlightTaskError FlightModeManager::switchTask(FlightTaskIndex new_task_index)
 
     // 3. 새 태스크 객체 생성 (동적 할당)
     if (_initTask(new_task_index)) {
-        PX4_ERR("Terminal: _initTask(%d) FAILED!", static_cast<int>(new_task_index));
+        PX4_ERR("VisionBasedLand: _initTask(%d) FAILED!", static_cast<int>(new_task_index));
         return FlightTaskError::InvalidTask;
     }
 
@@ -418,13 +419,13 @@ FlightTaskError FlightModeManager::switchTask(FlightTaskIndex new_task_index)
     const bool activation_success = _current_task.task->activate(last_setpoint);
 
     if (!init_success || !activation_success) {
-        
+
         if (!init_success) {
-            PX4_ERR("Terminal: updateInitialize() FAILED! (Check GPS/Reference)"); // GPS 기준점 문제 가능성
+            PX4_ERR("VisionBasedLand: updateInitialize() FAILED! (Check GPS/Reference)"); // GPS 기준점 문제 가능성
         }
-        
+
         if (!activation_success) {
-            PX4_ERR("Terminal: activate() FAILED! (Check Task Internal Logic)"); // 로직 에러 가능성
+            PX4_ERR("VisionBasedLand: activate() FAILED! (Check Task Internal Logic)"); // 로직 에러 가능성
         }
 
         // 실패 시 정리
@@ -435,7 +436,7 @@ FlightTaskError FlightModeManager::switchTask(FlightTaskIndex new_task_index)
     }
 
     // 5. 성공 시 로그
-    PX4_INFO("Terminal: switchTask to Index %d SUCCESS!", static_cast<int>(new_task_index));
+    PX4_INFO("VisionBasedLand: switchTask to Index %d SUCCESS!", static_cast<int>(new_task_index));
     _command_failed = false;
 
     return FlightTaskError::NoError;

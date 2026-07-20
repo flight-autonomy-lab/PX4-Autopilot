@@ -125,6 +125,7 @@ set(msg_files
 	IrlockReport.msg
 	LandingGear.msg
 	LandingGearWheel.msg
+	LandingTargetHeading.msg
 	LandingTargetInnovations.msg
 	LandingTargetPose.msg
 	LaunchDetectionStatus.msg

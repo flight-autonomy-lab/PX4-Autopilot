@@ -521,6 +521,10 @@ int ModeManagement::modeExecutorInCharge() const
 
 uint8_t ModeManagement::getNavStateDisplay(uint8_t nav_state) const
 {
+	if (nav_state == vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND) {
+		return nav_state;
+	}
+
 	const int executor_in_charge = modeExecutorInCharge();
 
 	if (_mode_executors.valid(executor_in_charge)) {
@@ -651,13 +655,13 @@ void ModeManagement::getModeStatus(uint32_t &valid_nav_state_mask, uint32_t &can
 	valid_nav_state_mask = mode_util::getValidNavStates();
 
 	// 2. 30번 모드를 '유효한 모드' 비트에 추가합니다.
-	valid_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE);
+	valid_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND);
 
 	// 3. 사용자가 전환 가능한 모드 마스크를 설정합니다. (Termination 모드 제외)
 	can_set_nav_state_mask = valid_nav_state_mask & ~(1u << vehicle_status_s::NAVIGATION_STATE_TERMINATION);
 
 	// 4. 30번 모드를 '사용자 선택 가능' 비트에도 추가합니다.
-	can_set_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_TERMINAL_GUIDANCE);
+	can_set_nav_state_mask |= (1u << vehicle_status_s::NAVIGATION_STATE_VISION_BASED_LAND);
 
 	// 5. 외부 등록 모드 처리 루프 (30번은 루프 범위에서 제외하여 보호)
 	for (int i = Modes::FIRST_EXTERNAL_NAV_STATE; i < Modes::LAST_EXTERNAL_NAV_STATE; ++i) {
