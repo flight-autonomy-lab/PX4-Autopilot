@@ -146,6 +146,21 @@ PARAM_DEFINE_INT32(VBL_SIGN_Y, -1);
 PARAM_DEFINE_FLOAT(VBL_YAW_GATE, 5.0f);
 
 /**
+ * Vision heading alignment gain
+ *
+ * Gain applied to the relative landing-target heading error when generating
+ * the Vision Based Land yaw setpoint. Lower values produce smoother and weaker
+ * yaw correction. Higher values produce stronger yaw correction.
+ *
+ * @min 0.0
+ * @max 3.0
+ * @increment 0.1
+ * @decimal 2
+ * @group Vision Based Land
+ */
+PARAM_DEFINE_FLOAT(VBL_YAW_GAIN, 1.0f);
+
+/**
  * Yaw heading error direction sign
  *
  * Direction sign applied to the relative rectangle long-axis heading error

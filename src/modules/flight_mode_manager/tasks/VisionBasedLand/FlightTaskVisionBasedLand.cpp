@@ -698,7 +698,10 @@ bool FlightTaskVisionBasedLand::applyYawAlignmentSetpoint(float signed_heading_e
 
 	// LANDING_TARGET orientation carries a current body-relative rectangle axis error. Do not accumulate it
 	// on the previous setpoint; compute a fresh local NED yaw setpoint from the current vehicle yaw each update.
-	_yaw_setpoint = matrix::wrap_pi(_yaw + signed_heading_error_rad);
+	const float yaw_gain = math::constrain(_param_vbl_yaw_gain.get(), 0.0f, 3.0f);
+	const float yaw_correction = yaw_gain * signed_heading_error_rad;
+
+	_yaw_setpoint = matrix::wrap_pi(_yaw + yaw_correction);
 	_yawspeed_setpoint = 0.0f;
 
 	return PX4_ISFINITE(_yaw_setpoint);
@@ -912,7 +915,10 @@ void FlightTaskVisionBasedLand::logStatus(hrt_abstime now, bool gate_ok, bool xy
 		return;
 	}
 
-	PX4_INFO("VBL ph=%s alt=%.2f ref=%.2f ae=%.2f hz=%.2f z=%.2f aa=%d ix=%.3f iy=%.3f cx=%.3f cy=%.3f xy=%d hv=%d ha=%.1f he=%.1f she=%.1f ya=%d full=%d ht=%.1f latch=%d kp=%.3f ki=%.3f xyu=%.2f xyc=%.2f sat=%d vf=%.2f vr=%.2f vd=%.2f sp=(%.2f %.2f %.2f) gate=%d landed=%d",
+	const float yaw_gain = math::constrain(_param_vbl_yaw_gain.get(), 0.0f, 3.0f);
+	const float yaw_correction_rad = PX4_ISFINITE(signed_heading_error_rad) ? yaw_gain * signed_heading_error_rad : NAN;
+
+	PX4_INFO("VBL ph=%s alt=%.2f ref=%.2f ae=%.2f hz=%.2f z=%.2f aa=%d ix=%.3f iy=%.3f cx=%.3f cy=%.3f xy=%d hv=%d ha=%.1f he=%.1f she=%.1f yg=%.2f yc=%.1f ya=%d full=%d ht=%.1f latch=%d kp=%.3f ki=%.3f xyu=%.2f xyc=%.2f sat=%d vf=%.2f vr=%.2f vd=%.2f sp=(%.2f %.2f %.2f) gate=%d landed=%d",
 		 phaseName(_phase),
 		 (double)altitude_agl,
 		 (double)_param_vbl_ref_alt.get(),
@@ -929,6 +935,8 @@ void FlightTaskVisionBasedLand::logStatus(hrt_abstime now, bool gate_ok, bool xy
 		 (double)heading_age_s,
 		 (double)math::degrees(heading_error_rad),
 		 (double)math::degrees(signed_heading_error_rad),
+		 (double)yaw_gain,
+		 (double)math::degrees(yaw_correction_rad),
 		 yaw_aligned,
 		 fully_aligned,
 		 (double)gate_age_s,

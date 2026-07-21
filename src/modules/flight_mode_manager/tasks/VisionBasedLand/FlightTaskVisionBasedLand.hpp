@@ -107,6 +107,7 @@ private:
                     (ParamInt<px4::params::VBL_SIGN_X>) _param_vbl_sign_x,
                     (ParamInt<px4::params::VBL_SIGN_Y>) _param_vbl_sign_y,
                     (ParamFloat<px4::params::VBL_YAW_GATE>) _param_vbl_yaw_gate,
+                    (ParamFloat<px4::params::VBL_YAW_GAIN>) _param_vbl_yaw_gain,
                     (ParamInt<px4::params::VBL_YAW_SIGN>) _param_vbl_yaw_sign,
                     (ParamFloat<px4::params::MPC_LAND_ALT1>) _param_mpc_land_alt1,
                     (ParamFloat<px4::params::MPC_LAND_ALT2>) _param_mpc_land_alt2,

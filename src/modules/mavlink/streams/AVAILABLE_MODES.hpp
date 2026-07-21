@@ -166,9 +166,9 @@ private:
 			PX4_INFO("AVAILABLE_MODES: nav_state=%u standard=%u properties=0x%02x name=%s custom=0x%08x selectable=%d",
 				 nav_state,
 				 available_modes.standard_mode,
-				 available_modes.properties,
+				 static_cast<unsigned int>(available_modes.properties),
 				 available_modes.mode_name,
-				 available_modes.custom_mode,
+				 static_cast<unsigned int>(available_modes.custom_mode),
 				 !cannot_be_selected);
 		}
 
